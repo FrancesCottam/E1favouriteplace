@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>UK Passport Challenge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            touch-action: manipulation;
+            overflow-x: hidden;
+        }
+
+        .hidden-section { display: none !important; }
+        .active-section { display: block !important; }
+
+        .btn-primary {
+            background-color: #6366f1;
+            padding: 20px;
+            border-radius: 16px;
+            font-weight: 900;
+            font-size: 1.25rem;
+            width: 100%;
+            color: white;
+            border: none;
+            box-shadow: 0 4px 0 #4338ca;
+        }
+        .btn-primary:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #4338ca;
+        }
+
+        .word-block {
+            background: #1e293b;
+            border: 2px solid #334155;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-weight: bold;
+        }
+        .word-block.selected {
+            opacity: 0.2;
+            pointer-events: none;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #334155;
+        }
+        .dot-active { background: #6366f1; box-shadow: 0 0 8px #6366f1; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .shake { animation: shake 0.3s ease-in-out; }
+    </style>
+</head>
+<body class="max-w-md mx-auto min-h-screen">
+
+    <div id="app" class="p-6">
+        
+        <!-- START SCREEN -->
+        <div id="view-start" class="active-section text-center py-20 space-y-8">
+            <div class="text-8xl">🔊</div>
+            <h1 class="text-4xl font-black">UK Challenge</h1>
+            <p class="text-slate-400">Tap to start the sound and play.</p>
+            <button id="master-start-btn" class="btn-primary">START PRACTICE</button>
+        </div>
+
+        <!-- MENU SCREEN -->
+        <div id="view-menu" class="hidden-section space-y-4">
+            <div class="flex justify-between items-center mb-6">
+                <span class="font-bold text-slate-500 text-xs tracking-widest uppercase">Passport Stamps</span>
+                <span id="stamp-display" class="bg-indigo-900 text-indigo-300 px-3 py-1 rounded-full text-xs font-bold">0 / 4</span>
+            </div>
+            <div id="menu-items" class="space-y-3"></div>
+        </div>
+
+        <!-- MISSION SCREEN -->
+        <div id="view-mission" class="hidden-section space-y-6">
+            <div class="flex justify-between items-center bg-slate-800/50 p-3 rounded-2xl">
+                <button id="btn-quit" class="text-slate-400 font-bold px-2">✕ Exit</button>
+                <div id="progress-dots" class="flex gap-2">
+                    <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                </div>
+            </div>
+            <div id="mission-body" class="space-y-4"></div>
+            <div id="toast" class="text-center font-bold text-indigo-400 h-6"></div>
+        </div>
+
+        <!-- WIN SCREEN -->
+        <div id="view-win" class="hidden-section text-center py-20 space-y-8">
+            <div id="win-icon" class="text-9xl animate-bounce">⭐</div>
+            <h2 class="text-4xl font-black">STAMP EARNED!</h2>
+            <button id="btn-win-ok" class="btn-primary">CONTINUE</button>
+        </div>
+
+    </div>
+
+    <script>
+        // Content Data
+        const levels = [
+            {
+                name: "Sheffield", icon: "🏡", color: "blue",
+                pic: "https://images.unsplash.com/photo-1571494146906-86de15d3817b?auto=format&fit=crop&w=600",
+                text: "Sheffield is a city in South Yorkshire. It is near the Peak District. It is famous for steel and music. It has many green parks.",
+                practice: [
+                    { s: "My favourite place is Sheffield.", m: "place" },
+                    { s: "I like Sheffield because it is green.", m: "green" },
+                    { s: "I like the parks in Sheffield.", m: "parks" }
+                ]
+            },
+            {
+                name: "Blackpool", icon: "🎡", color: "cyan",
+                pic: "https://images.unsplash.com/photo-1591535496434-297782136e0d?auto=format&fit=crop&w=600",
+                text: "Blackpool is in the North West of England. It is on the coast. There is a big beach and a fun fair. It is famous for the dance hall. You can see this on the television strictly.",
+                practice: [
+                    { s: "I want to visit Blackpool.", m: "visit" },
+                    { s: "I want to go to the beach.", m: "beach" },
+                    { s: "Blackpool is fun and busy.", m: "busy" }
+                ]
+            },
+            {
+                name: "The Lakes", icon: "⛰️", color: "emerald",
+                pic: "https://images.unsplash.com/photo-1499914485622-a88fac536970?auto=format&fit=crop&w=600",
+                text: "The Lake District is a National Park in the North West. It has beautiful lakes and high mountains. It is a very quiet and pretty place.",
+                practice: [
+                    { s: "I want to visit the Lake District.", m: "visit" },
+                    { s: "I like the mountains and lakes.", m: "mountains" },
+                    { s: "The Lake District is very pretty.", m: "pretty" }
+                ]
+            },
+            {
+                name: "London", icon: "💂", color: "red",
+                pic: "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=600",
+                text: "London is the capital city of the UK. It is a very big and busy city. It is famous for Big Ben and the red buses.",
+                practice: [
+                    { s: "I want to visit London.", m: "visit" },
+                    { s: "London is a very big city.", m: "big" },
+                    { s: "I want to see the red buses.", m: "buses" }
+                ]
+            }
+        ];
+
+        // State
+        let currentLevel = null;
+        let sentIdx = 0;
+        let phase = 0; // 0:Info, 1:Choose, 2:Order, 3:Write
+        let stamps = [false, false, false, false];
+        let build = [];
+
+        // --- THE SIMPLEST SPEECH ENGINE ---
+        function say(msg, speed = 0.9) {
+            if (!window.speechSynthesis) return;
+            window.speechSynthesis.cancel(); // Stop current
+            
+            const utter = new SpeechSynthesisUtterance(msg);
+            utter.lang = 'en-GB';
+            utter.rate = speed;
+            
+            // Fix for Android: Reference it globally
+            window.lastSpeech = utter;
+            
+            window.speechSynthesis.resume(); 
+            window.speechSynthesis.speak(utter);
+        }
+
+        // Navigation
+        function go(id) {
+            const views = ['view-start', 'view-menu', 'view-mission', 'view-win'];
+            views.forEach(v => {
+                const el = document.getElementById(v);
+                if (el) el.className = 'hidden-section';
+            });
+            const target = document.getElementById(id);
+            if (target) target.className = 'active-section';
+            window.scrollTo(0,0);
+        }
+
+        // Logic
+        function loadMenu() {
+            const box = document.getElementById('menu-items');
+            box.innerHTML = '';
+            levels.forEach((lvl, i) => {
+                const b = document.createElement('button');
+                b.className = "w-full flex items-center justify-between p-5 bg-slate-800 rounded-2xl border border-slate-700 active:bg-slate-700";
+                b.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <span class="text-3xl">${lvl.icon}</span>
+                        <div class="text-left">
+                            <p class="text-xs font-bold text-indigo-400 uppercase">Level ${i+1}</p>
+                            <p class="text-lg font-bold">${lvl.name}</p>
+                        </div>
+                    </div>
+                    <div>${stamps[i] ? '✅' : '★'}</div>
+                `;
+                b.onclick = () => {
+                    currentLevel = lvl;
+                    sentIdx = 0;
+                    phase = 0;
+                    render();
+                    go('view-mission');
+                };
+                box.appendChild(b);
+            });
+            document.getElementById('stamp-display').innerText = stamps.filter(x => x).length + " / 4";
+        }
+
+        function render() {
+            const body = document.getElementById('mission-body');
+            body.innerHTML = '';
+            document.getElementById('toast').innerText = '';
+            
+            const dots = document.querySelectorAll('.dot');
+            dots.forEach((d, i) => d.className = i <= phase ? 'dot dot-active' : 'dot');
+
+            if (phase === 0) {
+                // INFO PHASE
+                const d = document.createElement('div');
+                d.className = "space-y-4";
+                d.innerHTML = `
+                    <img src="${currentLevel.pic}" class="w-full h-44 object-cover rounded-2xl border border-slate-700 shadow-lg">
+                    <div class="bg-slate-800 p-6 rounded-2xl space-y-4 border border-slate-700">
+                        <h2 class="text-2xl font-black text-indigo-400">${currentLevel.name}</h2>
+                        <p class="text-lg leading-relaxed">${currentLevel.text}</p>
+                        <button id="act-listen" class="w-full bg-indigo-600 p-4 rounded-xl font-bold active:bg-indigo-700">🔊 LISTEN</button>
+                    </div>
+                    <button id="act-next" class="w-full bg-slate-700 p-4 rounded-xl font-bold active:bg-slate-600">I AM READY →</button>
+                `;
+                body.appendChild(d);
+                document.getElementById('act-listen').onclick = () => say(currentLevel.text);
+                document.getElementById('act-next').onclick = () => { phase = 1; render(); };
+
+            } else if (phase === 1) {
+                // CHOOSE PHASE
+                const task = currentLevel.practice[sentIdx];
+                const d = document.createElement('div');
+                d.className = "text-center py-4 space-y-6";
+                d.innerHTML = `
+                    <h3 class="text-slate-400 font-bold uppercase tracking-widest">Listen and Choose</h3>
+                    <button id="act-play" class="w-24 h-24 bg-indigo-600 rounded-full text-5xl shadow-xl mx-auto">🔊</button>
+                    <div id="choice-box" class="space-y-3"></div>
+                `;
+                body.appendChild(d);
+                document.getElementById('act-play').onclick = () => say(task.s);
+
+                currentLevel.practice.forEach(t => {
+                    const b = document.createElement('button');
+                    b.className = "w-full p-5 bg-slate-800 rounded-xl border border-slate-700 font-bold text-lg active:bg-slate-700";
+                    b.innerText = t.s;
+                    b.onclick = () => {
+                        if (t.s === task.s) {
+                            b.style.borderColor = "#10b981";
+                            setTimeout(() => { phase = 2; render(); }, 500);
+                        } else {
+                            b.classList.add('shake');
+                            setTimeout(() => b.classList.remove('shake'), 400);
+                        }
+                    };
+                    document.getElementById('choice-box').appendChild(b);
+                });
+
+            } else if (phase === 2) {
+                // ORDER PHASE
+                const task = currentLevel.practice[sentIdx];
+                build = [];
+                const d = document.createElement('div');
+                d.className = "text-center py-4 space-y-6";
+                d.innerHTML = `
+                    <h3 class="text-slate-400 font-bold uppercase tracking-widest">Word Order</h3>
+                    <div id="pre" class="p-6 bg-slate-900 rounded-2xl border-2 border-dashed border-slate-700 min-h-[120px] flex flex-wrap gap-2 items-center justify-center font-bold text-indigo-300 text-xl"></div>
+                    <div id="pool" class="flex flex-wrap justify-center gap-2"></div>
+                    <button id="act-hint" class="text-indigo-400 font-bold underline p-2">🔊 Listen to help</button>
+                `;
+                body.appendChild(d);
+                document.getElementById('act-hint').onclick = () => say(task.s);
+
+                const words = task.s.split(' ');
+                [...words].sort(() => Math.random() - 0.5).forEach(w => {
+                    const b = document.createElement('button');
+                    b.className = "word-block active:bg-slate-600";
+                    b.innerText = w;
+                    b.onclick = () => {
+                        build.push(w);
+                        b.classList.add('selected');
+                        document.getElementById('pre').innerText = build.join(' ');
+                        if (build.length === words.length) {
+                            if (build.join(' ') === task.s) {
+                                setTimeout(() => { phase = 3; render(); }, 500);
+                            } else {
+                                document.getElementById('toast').innerText = "Try again!";
+                                setTimeout(() => render(), 1000);
+                            }
+                        }
+                    };
+                    document.getElementById('pool').appendChild(b);
+                });
+
+            } else if (phase === 3) {
+                // WRITE PHASE
+                const task = currentLevel.practice[sentIdx];
+                // Split by the missing word but preserve the full stop
+                const parts = task.s.split(task.m);
+                const d = document.createElement('div');
+                d.className = "text-center py-4 space-y-8";
+                d.innerHTML = `
+                    <h3 class="text-slate-400 font-bold uppercase tracking-widest">Listen & Write</h3>
+                    <button id="act-last" class="w-24 h-24 bg-indigo-600 rounded-full text-5xl shadow-xl mx-auto">🔊</button>
+                    <div class="text-xl font-bold bg-slate-800 p-6 rounded-2xl border border-slate-700">
+                        <span class="text-slate-400">${parts[0]}</span>
+                        <input type="text" id="ans" class="bg-transparent border-b-2 border-indigo-500 w-28 text-center outline-none text-white p-1" placeholder="..." autocomplete="off">
+                        <span class="text-slate-400">${parts[1]}</span>
+                    </div>
+                    <button id="act-check" class="btn-primary">CHECK ANSWER</button>
+                `;
+                body.appendChild(d);
+                document.getElementById('act-last').onclick = () => say(task.s);
+                document.getElementById('act-check').onclick = () => {
+                    const val = document.getElementById('ans').value.trim().toLowerCase();
+                    if (val === task.m.toLowerCase()) {
+                        if (sentIdx < 2) {
+                            sentIdx++; phase = 1; render();
+                        } else {
+                            stamps[levels.indexOf(currentLevel)] = true;
+                            document.getElementById('win-icon').innerText = currentLevel.icon;
+                            go('view-win');
+                        }
+                    } else {
+                        document.getElementById('toast').innerText = "Check spelling!";
+                        say(task.m, 0.5); // Say slow
+                    }
+                };
+                setTimeout(() => { 
+                    const input = document.getElementById('ans');
+                    if (input) input.focus(); 
+                }, 500);
+            }
+        }
+
+        // Global Listeners
+        document.getElementById('master-start-btn').onclick = () => {
+            say("Ready to start?"); // Prime sound
+            loadMenu();
+            go('view-menu');
+        };
+
+        document.getElementById('btn-quit').onclick = () => {
+            loadMenu();
+            go('view-menu');
+        };
+
+        document.getElementById('btn-win-ok').onclick = () => {
+            loadMenu();
+            go('view-menu');
+        };
+
+    </script>
+</body>
+</html>
